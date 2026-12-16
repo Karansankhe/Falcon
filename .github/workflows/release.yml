@@ -1,0 +1,35 @@
+name: Release
+
+# Push a tag such as v0.1.0 to build the installer into a draft release.
+# The installer is not code-signed.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  installer:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+        working-directory: apps/desktop
+      - run: cargo test --workspace --locked --exclude falcon-desktop
+      - run: bun run tauri build
+        working-directory: apps/desktop
+      - name: Draft the release with a checksum
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          $installer = Get-ChildItem target/release/bundle/nsis/*.exe | Select-Object -First 1
+          $hash = (Get-FileHash $installer -Algorithm SHA256).Hash.ToLower()
+          "$hash  $($installer.Name)" | Set-Content SHA256SUMS.txt
+          gh release create $env:TAG $installer.FullName SHA256SUMS.txt --draft --title "FALCON $env:TAG" --notes "See CHANGELOG.md. The installer is unsigned."

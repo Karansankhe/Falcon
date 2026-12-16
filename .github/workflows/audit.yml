@@ -1,0 +1,25 @@
+name: Dependency audit
+
+on:
+  pull_request:
+    paths: ["**/Cargo.lock", "**/bun.lock"]
+  schedule:
+    - cron: "17 6 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+      - run: cargo install cargo-audit --locked
+      - run: cargo audit
+      - run: bun audit
+        working-directory: apps/desktop
+      - run: bun audit
+        working-directory: integrations/alineo

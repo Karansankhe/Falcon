@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+      - run: rustup component add rustfmt clippy
+      - run: bun install --frozen-lockfile
+        working-directory: apps/desktop
+      - run: bun run build
+        working-directory: apps/desktop
+      - run: bun run test
+        working-directory: apps/desktop
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      # Real-desktop and live-model tests are ignored by default.
+      - run: cargo test --workspace --locked
+
+  bridge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+        working-directory: integrations/alineo
+      - run: bun run check
+        working-directory: integrations/alineo

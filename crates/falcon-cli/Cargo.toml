@@ -1,0 +1,11 @@
+[package]
+name = "falcon-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+falcon-protocol.workspace = true
+falcon-core.workspace = true
+falcon-windows.workspace = true
+serde_json.workspace = true

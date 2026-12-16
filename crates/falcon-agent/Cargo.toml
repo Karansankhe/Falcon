@@ -1,0 +1,17 @@
+[package]
+name = "falcon-agent"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+falcon-protocol.workspace = true
+falcon-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+ureq = { version = "3", features = ["json"] }
+base64 = "0.22"
+
+[target.'cfg(windows)'.dev-dependencies]
+falcon-windows.workspace = true
+windows = { version = "=0.62.2", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging"] }

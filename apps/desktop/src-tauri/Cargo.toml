@@ -1,0 +1,18 @@
+[package]
+name = "falcon-desktop"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+falcon-protocol.workspace = true
+falcon-core.workspace = true
+falcon-windows.workspace = true
+falcon-agent.workspace = true
+serde_json.workspace = true
+serde.workspace = true
+base64 = "0.22"

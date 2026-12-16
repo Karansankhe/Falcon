@@ -1,0 +1,6 @@
+{
+  "identifier": "default",
+  "description": "The main window may call FALCON's own commands and listen for events.",
+  "windows": ["main", "overlay"],
+  "permissions": ["core:default"]
+}

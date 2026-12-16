@@ -1,0 +1,10 @@
+target/
+node_modules/
+dist/
+*.log
+.env
+.env.*
+apps/desktop/src-tauri/gen/
+integrations/alineo/alineo.config.json
+.alineo/
+*.db
