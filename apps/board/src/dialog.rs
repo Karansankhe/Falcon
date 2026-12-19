@@ -7,8 +7,9 @@
 
 use std::time::Instant;
 
-use rune::{Color, El, TextEdit, Tx, col, el, row, text, text_input};
+use rune::{Color, El, ScrollSpec, TextEdit, Tx, col, el, row, text, text_input};
 
+use crate::agent_spec::SpecView;
 use crate::api::Command;
 use crate::connection::{Connection, Reach};
 use crate::design::{self, Tone, Variant};
@@ -45,6 +46,9 @@ pub struct Form {
     pub token: TextEdit,
     pub busy: Busy,
     pub outcome: Option<Outcome>,
+    /// The agent whose spec the dialog shows: an index into `State::specs`.
+    pub viewed: usize,
+    pub detail: SpecView,
 }
 
 impl Default for Form {
@@ -55,6 +59,8 @@ impl Default for Form {
             token: TextEdit::new("").secure(),
             busy: Busy::Idle,
             outcome: None,
+            viewed: 0,
+            detail: SpecView::default(),
         }
     }
 }
@@ -89,7 +95,22 @@ impl State {
             token: TextEdit::new(self.endpoint.token.clone().unwrap_or_default()).secure(),
             busy: Busy::Idle,
             outcome: None,
+            viewed: self.spec,
+            detail: SpecView::default(),
         };
+        self.view_spec(self.spec);
+    }
+
+    /// Shows the spec of the agent at `index`.
+    pub fn view_spec(&mut self, index: usize) {
+        let Some(spec) = self.specs.get(index) else {
+            return;
+        };
+        self.form.viewed = index;
+        // The demo scenes have no files. They put a spec in the form themselves.
+        if self.commands.is_some() {
+            self.form.detail = SpecView::read(&spec.path);
+        }
     }
 
     /// Closes the dialog and forgets the token it held.
@@ -230,7 +251,9 @@ impl State {
 
 // --- view ---------------------------------------------------------------------------------------
 
-const PANEL_W: f32 = 440.0;
+/// The dialog is wide: the agent list and its spec sit beside the other settings.
+const PANEL_W: f32 = 960.0;
+const LEFT_W: f32 = 380.0;
 
 fn label(words: &str) -> El {
     text(words)
@@ -453,13 +476,162 @@ fn connection_group(s: &State) -> El {
     )
 }
 
+/// A label and its value, one line each.
+fn fact_row(label: &str, value: &str) -> El {
+    row()
+        .w_full()
+        .gap(12.0)
+        .child(
+            text(label)
+                .font(design::SMALL)
+                .color(design::muted_foreground())
+                .w(84.0),
+        )
+        .child(
+            text(value)
+                .font(design::SMALL.mono())
+                .color(design::foreground())
+                .grow(1.0)
+                .shrink()
+                .wrap(),
+        )
+}
+
+fn section_label(words: &str) -> El {
+    text(words)
+        .font(design::BADGE)
+        .color(design::muted_foreground())
+        .pt(6.0)
+}
+
+/// The spec as the file says it.
+fn spec_detail(detail: &SpecView) -> El {
+    let mut page = col()
+        .key("settings/spec-detail")
+        .w_full()
+        .grow(1.0)
+        .shrink()
+        .padding(14.0)
+        .gap(8.0)
+        .radius(design::R_INPUT)
+        .fill(design::background())
+        .border(1.0, design::border())
+        .scroll(ScrollSpec {
+            stick_bottom: false,
+        });
+    if let Some(problem) = &detail.problem {
+        return page.child(hint(problem.clone()));
+    }
+    page = page.child(
+        text(detail.title.clone())
+            .font(design::SECTION)
+            .color(design::foreground()),
+    );
+    if !detail.name.is_empty() {
+        page = page.child(
+            text(detail.name.clone())
+                .font(design::XS.mono())
+                .color(design::muted_foreground()),
+        );
+    }
+    if !detail.description.is_empty() {
+        page = page.child(
+            text(detail.description.clone())
+                .font(design::SMALL)
+                .color(design::foreground())
+                .wrap(),
+        );
+    }
+    if !detail.facts.is_empty() {
+        page = page.child(section_label("RUNS ON"));
+        for (label, value) in &detail.facts {
+            page = page.child(fact_row(label, value));
+        }
+    }
+    if !detail.env.is_empty() {
+        page = page.child(section_label("ENVIRONMENT"));
+        for (name, value) in &detail.env {
+            // A name can be long, so it sits above its value and does not share a line.
+            page = page.child(
+                col()
+                    .w_full()
+                    .gap(2.0)
+                    .child(
+                        text(name.clone())
+                            .font(design::SMALL.mono())
+                            .color(design::foreground()),
+                    )
+                    .child(
+                        text(value.clone())
+                            .font(design::XS.mono())
+                            .color(design::muted_foreground())
+                            .wrap(),
+                    ),
+            );
+        }
+    }
+    if !detail.steps.is_empty() {
+        page = page.child(section_label("SETUP"));
+        for (number, step) in detail.steps.iter().enumerate() {
+            let title = if step.name.is_empty() {
+                format!("Step {}", number + 1)
+            } else {
+                format!("{}. {}", number + 1, step.name)
+            };
+            let command = match &step.folder {
+                Some(folder) => format!("{folder} $ {}", step.run),
+                None => format!("$ {}", step.run),
+            };
+            page = page.child(
+                col()
+                    .w_full()
+                    .gap(4.0)
+                    .child(
+                        text(title)
+                            .font(design::SMALL_MEDIUM)
+                            .color(design::foreground()),
+                    )
+                    .child(
+                        text(command)
+                            .font(design::XS.mono())
+                            .color(design::foreground())
+                            .wrap()
+                            .w_full()
+                            .padding(8.0)
+                            .radius(design::R_CHROME)
+                            .fill(design::muted()),
+                    ),
+            );
+        }
+    }
+    page
+}
+
+/// Whether new runs start with the agent at `index`. Before the user chooses, that is the
+/// agent the New run screen has picked.
+fn is_default(s: &State, index: usize) -> bool {
+    match (&s.settings.default_spec, s.specs.get(index)) {
+        (Some(name), Some(spec)) => *name == spec.name,
+        (None, Some(_)) => index == s.spec,
+        _ => false,
+    }
+}
+
 fn spec_group(s: &State) -> El {
-    let mut list = col().w_full().gap(2.0);
+    let mut list = col()
+        .key("settings/specs")
+        .w_full()
+        .h(124.0)
+        .gap(2.0)
+        .scroll(ScrollSpec {
+            stick_bottom: false,
+        });
     if s.specs.is_empty() {
         list = list.child(hint("No agent is saved. Add one with `alineo add <url>`."));
     }
-    for (index, spec) in s.specs.iter().enumerate().take(6) {
-        let on = index == s.spec;
+    for (index, spec) in s.specs.iter().enumerate() {
+        let looked_at = index == s.form.viewed;
+        let is_default = is_default(s, index);
         list = list.child(
             row()
                 .key(format!("settings/spec/{}", spec.name))
@@ -468,16 +640,16 @@ fn spec_group(s: &State) -> El {
                 .px(10.0)
                 .center_y()
                 .radius(design::R_CHROME)
-                .fill(if on {
+                .fill(if looked_at {
                     design::primary_soft()
                 } else {
                     design::card_bg()
                 })
                 .hover_fill(design::muted())
                 .child(
-                    text(crate::clip(&spec.name, 40))
+                    text(crate::clip(&spec.name, 44))
                         .font(design::SMALL_MEDIUM)
-                        .color(if on {
+                        .color(if looked_at {
                             design::primary()
                         } else {
                             design::foreground()
@@ -485,25 +657,41 @@ fn spec_group(s: &State) -> El {
                         .grow(1.0),
                 )
                 .child(
-                    text(if on { "✓" } else { "" })
-                        .font(design::SMALL)
-                        .color(design::primary()),
+                    text(if is_default { "default" } else { "" })
+                        .font(design::XS)
+                        .color(design::muted_foreground()),
                 )
-                .on_press(move |s: &mut State| s.set_default_spec(index)),
+                .on_press(move |s: &mut State| s.view_spec(index)),
         );
     }
-    if s.specs.len() > 6 {
-        list = list.child(hint(format!(
-            "{} more in the New run menu.",
-            s.specs.len() - 6
-        )));
-    }
+    let viewed_is_default = is_default(s, s.form.viewed);
+    let footer = if s.specs.is_empty() {
+        None
+    } else if viewed_is_default {
+        Some(
+            text("New runs start with this agent.")
+                .font(design::SMALL)
+                .color(design::muted_foreground()),
+        )
+        .map(|words| row().w_full().h(30.0).center_y().child(words))
+    } else {
+        let index = s.form.viewed;
+        Some(row().w_full().child(el().grow(1.0)).child(crate::pressable(
+            "settings/make-default".to_owned(),
+            "Start new runs with this agent",
+            Variant::Solid,
+            move |s| s.set_default_spec(index),
+        )))
+    };
     col()
         .w_full()
-        .gap(6.0)
-        .child(group("NEW RUN"))
-        .child(label("Start with this agent"))
+        .grow(1.0)
+        .shrink()
+        .gap(8.0)
+        .child(group("AGENTS"))
         .child(list)
+        .child(spec_detail(&s.form.detail))
+        .children(footer)
 }
 
 fn graph_group(s: &State) -> El {
@@ -578,9 +766,29 @@ pub fn view(s: &State) -> Option<El> {
                 .description("Close settings (Escape)")
                 .on_press(|s: &mut State| s.close_settings()),
         );
+    let left = col()
+        .key("settings/left")
+        .w(LEFT_W)
+        .h_full()
+        .gap(14.0)
+        .scroll(ScrollSpec {
+            stick_bottom: false,
+        })
+        .child(connection_group(s))
+        .child(rule())
+        .child(graph_group(s));
+    let body = row()
+        .w_full()
+        .grow(1.0)
+        .shrink()
+        .gap(20.0)
+        .child(left)
+        .child(el().w(1.0).h_full().fill(design::border()))
+        .child(spec_group(s));
     let panel = col()
         .key("settings")
         .w(PANEL_W)
+        .h_full()
         .padding(20.0)
         .gap(14.0)
         .radius(design::R_CARD)
@@ -590,16 +798,13 @@ pub fn view(s: &State) -> Option<El> {
         .label("Settings")
         .modal(true, |s: &mut State| s.close_settings())
         .child(header)
-        .child(connection_group(s))
-        .child(rule())
-        .child(spec_group(s))
-        .child(rule())
-        .child(graph_group(s))
+        .child(body)
         .child(hint(format!("Saved in {}", crate::clip(&path, 100))));
     Some(
         el().key("settings/scrim")
             .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
             .fill(design::foreground().alpha(0.35))
+            .padding(32.0)
             .center()
             .child(panel),
     )

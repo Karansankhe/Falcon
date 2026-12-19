@@ -5,6 +5,7 @@
 //! `ALINEOD_URL` (default `http://127.0.0.1:4600`) and `ALINEOD_TOKEN` (optional) pick the
 //! daemon. `--scene demo` shows made-up data with no daemon; add `--snap board.png` to render it.
 
+mod agent_spec;
 mod api;
 mod connection;
 mod design;

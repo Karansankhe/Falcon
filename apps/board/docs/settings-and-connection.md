@@ -257,7 +257,13 @@ Both parts are in. Files: `src/connection.rs`, `src/settings.rs`, `src/dialog.rs
   applies a new one.
 - **Dialog:** the gear is a "Settings" text button in the top bar. Ctrl+, opens and closes it.
   Escape and a click outside close it. The address field has the caret when the dialog opens.
-- **Saved at once:** default agent, minimap switch. **Reset** puts nodes back to the layout.
+- **Layout:** the dialog is 960 pt wide. The left side holds the connection and the graph options.
+  The right side lists the saved agents and shows the selected spec from its file: title, name,
+  description, harness, provider, model, packages, CPU, memory, environment names and the setup
+  steps with their commands. A literal `env` value is never shown, because it may be a secret.
+  A `${NAME}` placeholder is shown as it is.
+- **Saved at once:** default agent ("Start new runs with this agent"), minimap switch.
+  **Reset** puts nodes back to the layout.
 - **File:** `~/.config/alineo/board.json`. A broken file is not overwritten: the board shows the
   error and uses the environment and the defaults.
 

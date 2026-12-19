@@ -7,6 +7,7 @@ use std::time::{Duration, Instant};
 
 use rune::{Image, ImageCache, TextEdit};
 
+use crate::agent_spec::SpecView;
 use crate::api::Command;
 use crate::connection::{Connection, Reach};
 use crate::dialog::{Busy, Form, Outcome};
@@ -779,7 +780,27 @@ pub fn demo_settings(s: &mut State) {
     demo(s);
     s.specs = demo_specs();
     s.open_settings();
+    s.form.detail = SpecView::from_json(DEMO_SPEC);
 }
+
+/// A spec like the ones `alineo add` saves.
+const DEMO_SPEC: &str = r#"{
+  "name": "lead-reviewer",
+  "title": "Lead Reviewer",
+  "description": "Reads a repository, spawns three reviewers and merges what they find.",
+  "harness": "pi",
+  "provider": "nvidia",
+  "model": "nvidia/nemotron-3-super-120b-a12b",
+  "packages": ["git", "node"],
+  "env": {"NVIDIA_API_KEY": "${NVIDIA_API_KEY}"},
+  "resources": {"cpu": "1000m", "memory": "2Gi"},
+  "setup": [
+    {"name": "Clone the repository",
+     "run": "git clone --depth 1 https://github.com/expressjs/cors /workspace/cors"},
+    {"name": "Install dependencies from the lockfile",
+     "run": "npm ci --no-audit --no-fund --silent", "cwd": "/workspace/cors"}
+  ]
+}"#;
 
 /// The settings dialog with the address changed and a failed test.
 pub fn demo_settings_error(s: &mut State) {
