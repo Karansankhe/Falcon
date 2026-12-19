@@ -262,6 +262,13 @@ Both parts are in. Files: `src/connection.rs`, `src/settings.rs`, `src/dialog.rs
   description, harness, provider, model, packages, CPU, memory, environment names and the setup
   steps with their commands. A literal `env` value is never shown, because it may be a secret.
   A `${NAME}` placeholder is shown as it is.
+- **Spec editor:** "Edit JSON" (Ctrl+E) opens the raw file in a text field, like a settings.json.
+  The line under it says if the JSON is valid and points at the line of a syntax error. Save
+  (Ctrl+S) needs valid JSON that is an object with a `name`. alineod checks the rest with its
+  full schema when a run starts, and the board shows what it says. Save keeps the old file as
+  `<name>.json.bak`, writes the new file whole and keeps the file's permissions. Escape and a
+  click outside do not close the dialog while an edit is unsaved. The board uses the new spec the
+  next time a run starts. A run that is already going keeps the spec it started with.
 - **Saved at once:** default agent ("Start new runs with this agent"), minimap switch.
   **Reset** puts nodes back to the layout.
 - **File:** `~/.config/alineo/board.json`. A broken file is not overwritten: the board shows the

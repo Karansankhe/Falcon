@@ -9,7 +9,7 @@ use std::time::Instant;
 
 use rune::{Color, El, ScrollSpec, TextEdit, Tx, col, el, row, text, text_input};
 
-use crate::agent_spec::SpecView;
+use crate::agent_spec::{self, SpecView};
 use crate::api::Command;
 use crate::connection::{Connection, Reach};
 use crate::design::{self, Tone, Variant};
@@ -49,6 +49,19 @@ pub struct Form {
     /// The agent whose spec the dialog shows: an index into `State::specs`.
     pub viewed: usize,
     pub detail: SpecView,
+    /// Open while the user edits the spec's JSON.
+    pub editor: Option<Editor>,
+    /// The text of the JSON editor.
+    pub json: TextEdit,
+}
+
+/// An open edit of one spec's raw JSON. The text is in `Form::json`.
+#[derive(Clone, Debug)]
+pub struct Editor {
+    /// The file as it was when the editor opened.
+    pub original: String,
+    /// Why the last Save failed.
+    pub problem: Option<String>,
 }
 
 impl Default for Form {
@@ -61,11 +74,20 @@ impl Default for Form {
             outcome: None,
             viewed: 0,
             detail: SpecView::default(),
+            editor: None,
+            json: TextEdit::new(""),
         }
     }
 }
 
 impl Form {
+    /// The editor is open and its text differs from the file.
+    pub fn edit_unsaved(&self) -> bool {
+        self.editor
+            .as_ref()
+            .is_some_and(|editor| editor.original != self.json.text)
+    }
+
     /// The worker's answer to a Test or an Apply that did not work out.
     pub fn finish_test(&mut self, reach: Reach) {
         self.outcome = Some(if self.busy == Busy::Applying {
@@ -97,6 +119,8 @@ impl State {
             outcome: None,
             viewed: self.spec,
             detail: SpecView::default(),
+            editor: None,
+            json: TextEdit::new(""),
         };
         self.view_spec(self.spec);
     }
@@ -113,9 +137,108 @@ impl State {
         }
     }
 
-    /// Closes the dialog and forgets the token it held.
+    /// Closes the dialog and forgets the token it held. It stays open while there is an edit
+    /// that is not saved, because closing would lose it.
     pub fn close_settings(&mut self) {
+        if self.form.edit_unsaved() {
+            self.status = "Save or cancel your edit of the spec first.".to_owned();
+            return;
+        }
         self.form = Form::default();
+    }
+
+    /// Opens the viewed spec's JSON for editing.
+    pub fn edit_spec(&mut self) {
+        let Some(spec) = self.specs.get(self.form.viewed) else {
+            return;
+        };
+        if self.commands.is_none() {
+            self.form.detail = SpecView::default();
+            self.form.json = TextEdit::new(crate::model::DEMO_SPEC);
+            self.form.editor = Some(Editor {
+                original: crate::model::DEMO_SPEC.to_owned(),
+                problem: None,
+            });
+            return;
+        }
+        match std::fs::read_to_string(&spec.path) {
+            Ok(raw) => {
+                let mut json = TextEdit::new(raw);
+                json.focused = true;
+                self.form.url.focused = false;
+                // The field may change the text a little (line ends, say). The file counts as
+                // unchanged until the user types, so compare with the field's own text.
+                let original = json.text.clone();
+                self.form.json = json;
+                self.form.editor = Some(Editor {
+                    original,
+                    problem: None,
+                });
+            }
+            Err(error) => {
+                self.form.detail = SpecView {
+                    problem: Some(format!("Cannot read {}: {error}", spec.path.display())),
+                    ..SpecView::default()
+                };
+            }
+        }
+    }
+
+    /// Throws the edit away.
+    pub fn cancel_edit(&mut self) {
+        self.form.editor = None;
+    }
+
+    /// Writes the edited JSON over the spec file and reads the specs again.
+    pub fn save_edit(&mut self) {
+        let Some(spec) = self.specs.get(self.form.viewed).cloned() else {
+            return;
+        };
+        if self.form.editor.is_none() || !self.form.edit_unsaved() {
+            return;
+        }
+        let text = self.form.json.text.clone();
+        if self.commands.is_none() {
+            self.fail_edit("Demo data: nothing was saved.".to_owned());
+            return;
+        }
+        if let Err(problem) = agent_spec::save(&spec.path, &text) {
+            self.fail_edit(problem);
+            return;
+        }
+        let was_default = is_default(self, self.form.viewed);
+        let picked = self.specs.get(self.spec).map(|s| s.path.clone());
+        self.specs = crate::model::load_specs();
+        let viewed = self
+            .specs
+            .iter()
+            .position(|s| s.path == spec.path)
+            .unwrap_or(0);
+        // A new name keeps its place as the default, and the New run screen keeps its pick.
+        let renamed = self.specs.get(viewed).map(|s| s.name.clone());
+        if was_default && let Some(name) = renamed {
+            self.settings.default_spec = Some(name);
+            self.save_settings();
+        }
+        self.spec = if was_default {
+            viewed
+        } else {
+            picked
+                .and_then(|path| self.specs.iter().position(|s| s.path == path))
+                .unwrap_or(0)
+        };
+        self.form.editor = None;
+        self.view_spec(viewed);
+        self.status = format!(
+            "Saved {}. The old file is kept as .bak.",
+            spec.path.display()
+        );
+    }
+
+    fn fail_edit(&mut self, problem: String) {
+        if let Some(editor) = &mut self.form.editor {
+            editor.problem = Some(problem);
+        }
     }
 
     /// The typed address and token, or a problem to show.
@@ -661,27 +784,52 @@ fn spec_group(s: &State) -> El {
                         .font(design::XS)
                         .color(design::muted_foreground()),
                 )
-                .on_press(move |s: &mut State| s.view_spec(index)),
+                .on_press(move |s: &mut State| {
+                    if s.form.editor.is_none() {
+                        s.view_spec(index);
+                    }
+                }),
         );
     }
     let viewed_is_default = is_default(s, s.form.viewed);
-    let footer = if s.specs.is_empty() {
-        None
-    } else if viewed_is_default {
-        Some(
-            text("New runs start with this agent.")
-                .font(design::SMALL)
-                .color(design::muted_foreground()),
-        )
-        .map(|words| row().w_full().h(30.0).center_y().child(words))
-    } else {
-        let index = s.form.viewed;
-        Some(row().w_full().child(el().grow(1.0)).child(crate::pressable(
-            "settings/make-default".to_owned(),
-            "Start new runs with this agent",
-            Variant::Solid,
-            move |s| s.set_default_spec(index),
-        )))
+    let edit_button = crate::pressable(
+        "settings/edit-spec".to_owned(),
+        "Edit JSON (Ctrl+E)",
+        Variant::Outline,
+        |s| s.edit_spec(),
+    );
+    let (detail, footer) = match &s.form.editor {
+        Some(editor) => (editor_view(&s.form), Some(editor_footer(&s.form, editor))),
+        None if s.specs.is_empty() => (spec_detail(&s.form.detail), None),
+        None => {
+            let index = s.form.viewed;
+            let default_part = if viewed_is_default {
+                row().h(30.0).center_y().child(
+                    text("New runs start with this agent.")
+                        .font(design::SMALL)
+                        .color(design::muted_foreground()),
+                )
+            } else {
+                row().child(crate::pressable(
+                    "settings/make-default".to_owned(),
+                    "Start new runs with this agent",
+                    Variant::Solid,
+                    move |s| s.set_default_spec(index),
+                ))
+            };
+            (
+                spec_detail(&s.form.detail),
+                Some(
+                    row()
+                        .w_full()
+                        .gap(8.0)
+                        .center_y()
+                        .child(edit_button)
+                        .child(el().grow(1.0))
+                        .child(default_part),
+                ),
+            )
+        }
     };
     col()
         .w_full()
@@ -690,8 +838,91 @@ fn spec_group(s: &State) -> El {
         .gap(8.0)
         .child(group("AGENTS"))
         .child(list)
-        .child(spec_detail(&s.form.detail))
+        .child(detail)
         .children(footer)
+}
+
+/// The spec's JSON in a text field, like a settings.json.
+fn editor_view(form: &Form) -> El {
+    col()
+        .key("settings/editor-box")
+        .w_full()
+        .grow(1.0)
+        .shrink()
+        .radius(design::R_INPUT)
+        .fill(design::background())
+        .border(1.0, design::input_border())
+        .scroll(ScrollSpec {
+            stick_bottom: false,
+        })
+        .child(
+            text_input(&form.json, design::SMALL.mono())
+                .key("settings/editor")
+                .label("Agent spec JSON")
+                .color(design::foreground())
+                .w_full()
+                .min_h(300.0)
+                .padding(12.0)
+                .return_inserts_newline(true)
+                .on_edit(|s: &mut State| &mut s.form.json),
+        )
+}
+
+/// What the JSON is worth, then Cancel and Save.
+fn editor_footer(form: &Form, editor: &Editor) -> El {
+    let changed = form.edit_unsaved();
+    let check = agent_spec::check_json(&form.json.text);
+    let (tone, words) = match (&editor.problem, &check) {
+        (Some(problem), _) => (Tone::Bad, problem.clone()),
+        (None, Err(problem)) => (Tone::Bad, problem.clone()),
+        (None, Ok(())) if changed => (
+            Tone::Ok,
+            "Valid JSON. alineod checks the rest when a run starts.".to_owned(),
+        ),
+        (None, Ok(())) => (Tone::Neutral, "No changes yet.".to_owned()),
+    };
+    let colors = tone.colors();
+    let can_save = check.is_ok() && changed;
+    let save = if can_save {
+        crate::pressable(
+            "settings/save-spec".to_owned(),
+            "Save",
+            Variant::Solid,
+            |s| s.save_edit(),
+        )
+    } else {
+        el().key("settings/save-spec")
+            .h(30.0)
+            .px(12.0)
+            .center()
+            .radius(design::R_CHROME)
+            .fill(design::muted())
+            .child(
+                text("Save")
+                    .font(design::SMALL_MEDIUM)
+                    .color(design::muted_foreground()),
+            )
+    };
+    row()
+        .w_full()
+        .gap(8.0)
+        .center_y()
+        .child(design::dot(colors.text))
+        .child(
+            text(crate::clip(&words, 140))
+                .font(design::XS)
+                .color(colors.text)
+                .grow(1.0)
+                .shrink()
+                .wrap(),
+        )
+        .child(crate::pressable(
+            "settings/cancel-edit".to_owned(),
+            "Cancel",
+            Variant::Outline,
+            |s| s.cancel_edit(),
+        ))
+        .child(save)
 }
 
 fn graph_group(s: &State) -> El {

@@ -784,7 +784,7 @@ pub fn demo_settings(s: &mut State) {
 }
 
 /// A spec like the ones `alineo add` saves.
-const DEMO_SPEC: &str = r#"{
+pub const DEMO_SPEC: &str = r#"{
   "name": "lead-reviewer",
   "title": "Lead Reviewer",
   "description": "Reads a repository, spawns three reviewers and merges what they find.",
@@ -812,4 +812,18 @@ pub fn demo_settings_error(s: &mut State) {
         "cannot reach alineod: Connection refused (os error 111)".to_owned(),
     )));
     s.form.busy = Busy::Idle;
+}
+
+/// The settings dialog with a spec open for editing and one change made.
+pub fn demo_settings_edit(s: &mut State) {
+    demo_settings(s);
+    s.edit_spec();
+    s.form.json = TextEdit::new(DEMO_SPEC.replace("Reads a repository", "Reads one repository"));
+}
+
+/// The same edit, with a comma missing.
+pub fn demo_settings_edit_error(s: &mut State) {
+    demo_settings(s);
+    s.edit_spec();
+    s.form.json = TextEdit::new(DEMO_SPEC.replace("\"harness\": \"pi\",", "\"harness\": \"pi\""));
 }

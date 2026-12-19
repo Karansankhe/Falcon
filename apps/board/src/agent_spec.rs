@@ -122,6 +122,35 @@ impl SpecView {
     }
 }
 
+/// Whether `text` can be saved as a spec: a JSON object with a name. alineod checks the rest
+/// when a run starts, with the full schema, and says what is wrong.
+pub fn check_json(text: &str) -> Result<(), String> {
+    let value: Value = serde_json::from_str(text).map_err(|error| error.to_string())?;
+    if !value.is_object() {
+        return Err("A spec is a JSON object: it starts with {.".to_owned());
+    }
+    match value.get("name").and_then(Value::as_str) {
+        Some(name) if !name.trim().is_empty() => Ok(()),
+        _ => Err("The spec needs a \"name\" with text in it.".to_owned()),
+    }
+}
+
+/// Writes `text` over the spec at `path`. The old file stays beside it as `<name>.json.bak`.
+/// The new file is written whole and then renamed, so a crash cannot leave half a spec.
+pub fn save(path: &Path, text: &str) -> Result<(), String> {
+    check_json(text)?;
+    let fail = |error: std::io::Error| format!("Cannot save {}: {error}", path.display());
+    if path.exists() {
+        std::fs::copy(path, path.with_extension("json.bak")).map_err(fail)?;
+    }
+    let temporary = path.with_extension("json.tmp");
+    std::fs::write(&temporary, text).map_err(fail)?;
+    if let Ok(old) = std::fs::metadata(path) {
+        std::fs::set_permissions(&temporary, old.permissions()).map_err(fail)?;
+    }
+    std::fs::rename(&temporary, path).map_err(fail)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -183,5 +212,55 @@ mod tests {
         assert!(SpecView::from_json("{nope").problem.is_some());
         let missing = SpecView::read(Path::new("/no/such/spec.json"));
         assert!(missing.problem.is_some_and(|p| p.contains("Cannot read")));
+    }
+    #[test]
+    fn check_json_wants_an_object_with_a_name() {
+        assert!(check_json(r#"{"name":"a"}"#).is_ok());
+        assert!(check_json("[1]").is_err());
+        assert!(check_json(r#"{"harness":"pi"}"#).is_err());
+        assert!(check_json(r#"{"name":"  "}"#).is_err());
+        let error = check_json("{\n  \"name\": }").expect_err("syntax");
+        assert!(error.contains("line 2"), "{error}");
+    }
+
+    #[test]
+    fn save_keeps_the_old_file_as_a_backup_and_the_permissions() {
+        let dir = std::env::temp_dir().join(format!("falcon-board-spec-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("dir");
+        let path = dir.join("a.json");
+        std::fs::write(&path, r#"{"name":"old"}"#).expect("write");
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o640)).expect("mode");
+        }
+        save(&path, r#"{"name":"new"}"#).expect("save");
+        assert_eq!(
+            std::fs::read_to_string(&path).expect("read"),
+            r#"{"name":"new"}"#
+        );
+        let backup = std::fs::read_to_string(dir.join("a.json.bak")).expect("backup");
+        assert_eq!(backup, r#"{"name":"old"}"#);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = std::fs::metadata(&path).expect("meta").permissions().mode();
+            assert_eq!(mode & 0o777, 0o640);
+        }
+    }
+
+    #[test]
+    fn save_refuses_a_spec_that_does_not_pass_the_check_and_leaves_the_file() {
+        let dir =
+            std::env::temp_dir().join(format!("falcon-board-spec-bad-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("dir");
+        let path = dir.join("b.json");
+        std::fs::write(&path, r#"{"name":"keep"}"#).expect("write");
+        assert!(save(&path, "{oops").is_err());
+        assert_eq!(
+            std::fs::read_to_string(&path).expect("read"),
+            r#"{"name":"keep"}"#
+        );
+        assert!(!dir.join("b.json.bak").exists());
     }
 }

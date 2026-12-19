@@ -368,10 +368,19 @@ fn is_settings_chord(key: &KeyEvent) -> bool {
     comma && key.mods.cmd && !key.mods.shift && !key.mods.alt
 }
 
-/// Window-wide keys: Ctrl+Shift+W closes the board and Ctrl+, opens or closes the settings.
+/// Window-wide keys: Ctrl+Shift+W closes the board, Ctrl+, opens or closes the settings and
+/// Ctrl+E edits the spec the settings show and Ctrl+S saves that edit.
 fn window_key(s: &mut State, key: &KeyEvent, tx: &mut Tx) -> bool {
     if key.mods.shift && key.is_command('w') {
         tx.quit();
+        return true;
+    }
+    if key.is_command('s') && !key.mods.shift && s.form.editor.is_some() {
+        s.save_edit();
+        return true;
+    }
+    if key.is_command('e') && !key.mods.shift && s.form.open && s.form.editor.is_none() {
+        s.edit_spec();
         return true;
     }
     if is_settings_chord(key) {
@@ -1372,6 +1381,8 @@ fn main() {
             ("degraded", model::demo_degraded),
             ("settings", model::demo_settings),
             ("settings-error", model::demo_settings_error),
+            ("settings-edit", model::demo_settings_edit),
+            ("settings-edit-error", model::demo_settings_edit_error),
         ],
         on_key: Some(window_key),
         fonts: FONTS,
