@@ -1,0 +1,5 @@
+# Google Rust style guide: https://google.github.io/styleguide/rustguide.html
+# ("Use the appropriate formatting tool"). Only options that work on stable rustfmt are set here.
+max_width = 100
+# The guide also asks for these. They are nightly-only, so stable rustfmt would warn on every run.
+# Apply them with `cargo +nightly fmt -- --config hex_literal_case=Lower,format_macro_matchers=true,imports_granularity=Module`.
