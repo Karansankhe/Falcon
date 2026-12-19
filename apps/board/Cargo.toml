@@ -1,0 +1,25 @@
+[package]
+name = "falcon-board"
+version = "0.0.1"
+edition = "2024"
+license = "MIT"
+description = "Prototype: a solo board for alineod, drawn with Rune."
+
+[workspace]
+
+[dependencies]
+rune = { git = "https://github.com/anomalyco/rune", rev = "ba88580de2546f1a1dc5824f5a51483d0258c0ef" }
+ureq = { version = "2", features = ["json"] }
+serde_json = "1"
+
+# Google Rust style guide (see AGENTS.md at the repo root). The guide names the first six; the
+# rest turn its "prefer" rules into warnings.
+[lints.clippy]
+borrowed_box = "warn"
+ptr_arg = "warn"
+should_implement_trait = "warn"
+new_without_default = "warn"
+wrong_self_convention = "warn"
+len_without_is_empty = "warn"
+unwrap_used = "warn"
+needless_for_each = "warn"
