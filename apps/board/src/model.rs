@@ -3,11 +3,15 @@
 use std::collections::VecDeque;
 use std::path::PathBuf;
 use std::sync::mpsc::Sender;
+use std::time::{Duration, Instant};
 
 use rune::{Image, ImageCache, TextEdit};
 
 use crate::api::Command;
+use crate::connection::{Connection, Reach};
+use crate::dialog::{Busy, Form, Outcome};
 use crate::flow::Flow;
+use crate::settings::{self, Endpoint, Settings, Source};
 
 #[derive(Clone)]
 pub struct Run {
@@ -147,12 +151,7 @@ pub struct Stats {
 pub fn load_specs() -> Vec<Spec> {
     let dir = std::env::var_os("ALINEO_AGENTS_DIR")
         .map(PathBuf::from)
-        .or_else(|| {
-            let config = std::env::var_os("XDG_CONFIG_HOME")
-                .map(PathBuf::from)
-                .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))?;
-            Some(config.join("alineo").join("agents"))
-        });
+        .or_else(|| Some(settings::config_dir()?.join("agents")));
     let Some(entries) = dir.and_then(|d| std::fs::read_dir(d).ok()) else {
         return Vec::new();
     };
@@ -190,7 +189,15 @@ pub struct State {
     pub logo: Option<Image>,
     pub logo_shown: bool,
     pub base: String,
-    pub online: bool,
+    /// The address and token in use, and where each came from.
+    pub endpoint: Endpoint,
+    /// What the user saved in the settings dialog.
+    pub settings: Settings,
+    /// The settings dialog.
+    pub form: Form,
+    /// What the board knows about its link to alineod.
+    pub connection: Connection,
+    /// A note about the last action. The connection has its own mark in the top bar.
     pub status: String,
     pub runs: Vec<Run>,
     pub agents: Vec<Agent>,
@@ -234,9 +241,17 @@ impl State {
             cache: None,
             logo: None,
             logo_shown: false,
+            endpoint: Endpoint {
+                url: base.clone(),
+                url_source: Source::Default,
+                token: None,
+                token_source: Source::Default,
+            },
             base,
-            online: false,
-            status: "Connecting…".to_owned(),
+            settings: Settings::default(),
+            form: Form::default(),
+            connection: Connection::default(),
+            status: String::new(),
             runs: Vec::new(),
             agents: Vec::new(),
             lines: Vec::new(),
@@ -508,7 +523,7 @@ impl State {
 
 /// A board full of made-up data, for headless screenshots (`--snap board.png --scene demo`).
 pub fn demo(s: &mut State) {
-    s.online = true;
+    s.connection.observe(Reach::Online, Instant::now());
     s.status = "Connected.".to_owned();
     s.runs = (0..4)
         .map(|i| Run {
@@ -724,4 +739,56 @@ pub fn demo_paused(s: &mut State) {
     demo(s);
     s.agent = Some("agt_rev20003".to_owned());
     s.menu = true;
+}
+
+/// `seconds` before now.
+fn seconds_ago(seconds: u64) -> Instant {
+    Instant::now()
+        .checked_sub(Duration::from_secs(seconds))
+        .unwrap_or_else(Instant::now)
+}
+
+/// The demo after alineod stopped answering 40 s ago. The last answer came 60 s ago.
+pub fn demo_offline(s: &mut State) {
+    demo(s);
+    s.connection = Connection::default();
+    s.connection.observe(Reach::Online, seconds_ago(60));
+    s.connection.observe(
+        Reach::Unreachable("cannot reach alineod: Connection refused".to_owned()),
+        seconds_ago(40),
+    );
+}
+
+/// The demo when alineod refuses the token.
+pub fn demo_rejected(s: &mut State) {
+    demo(s);
+    s.connection.observe(
+        Reach::Rejected("401 from http://127.0.0.1:4600/runs: unauthorized".to_owned()),
+        Instant::now(),
+    );
+}
+
+/// The demo when an event stream is closed and approvals may not arrive.
+pub fn demo_degraded(s: &mut State) {
+    demo(s);
+    s.connection.stream_down("run_0a7f3c91");
+}
+
+/// The demo with the settings dialog open.
+pub fn demo_settings(s: &mut State) {
+    demo(s);
+    s.specs = demo_specs();
+    s.open_settings();
+}
+
+/// The settings dialog with the address changed and a failed test.
+pub fn demo_settings_error(s: &mut State) {
+    demo_settings(s);
+    s.settings.minimap = false;
+    s.form.url = TextEdit::new("http://10.0.0.7:4600");
+    s.form.token = TextEdit::new("not-the-token").secure();
+    s.form.outcome = Some(Outcome::NotApplied(Reach::Unreachable(
+        "cannot reach alineod: Connection refused (os error 111)".to_owned(),
+    )));
+    s.form.busy = Busy::Idle;
 }

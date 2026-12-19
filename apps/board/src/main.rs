@@ -6,16 +6,23 @@
 //! daemon. `--scene demo` shows made-up data with no daemon; add `--snap board.png` to render it.
 
 mod api;
+mod connection;
 mod design;
+mod dialog;
 mod flow;
 mod model;
+mod settings;
 mod swarm;
+
+use std::time::Instant;
 
 use rune::{App, AppSpec, Cx, El, Key, KeyEvent, ScrollSpec, Tx, col, el, row, text, text_input};
 
 use api::{Client, Command};
+use connection::Health;
 use design::{Tone, Variant};
 use model::{Decision, Delivery, Line, Pending, Section, State};
+use settings::Settings;
 
 const FONTS: &[&[u8]] = &[
     include_bytes!("../assets/Inter-Regular.ttf"),
@@ -252,10 +259,57 @@ fn sidebar(s: &State) -> El {
 
 fn topbar(s: &State) -> El {
     let open = s.runs.iter().filter(|r| r.open).count();
-    let (c, label) = if s.online {
-        (Tone::Ok.colors().text, "Daemon online")
-    } else {
-        (design::input_border(), "Daemon offline")
+    let now = Instant::now();
+    let health = s.connection.health(now);
+    let (dot_color, label_color) = match health {
+        Health::Connecting => (design::input_border(), design::muted_foreground()),
+        Health::Online => (Tone::Ok.colors().text, design::muted_foreground()),
+        Health::Reconnecting | Health::Degraded => {
+            (Tone::Warn.colors().text, Tone::Warn.colors().text)
+        }
+        Health::Rejected => (Tone::Bad.colors().text, Tone::Bad.colors().text),
+    };
+    let detail = match s.connection.fault() {
+        Some(fault) if matches!(health, Health::Reconnecting | Health::Rejected) => {
+            format!("{} {fault}", health.advice())
+        }
+        _ => health.advice().to_owned(),
+    };
+    let mut state = row()
+        .key("connection")
+        .gap(6.0)
+        .center_y()
+        .role("status")
+        .label(health.label())
+        .description(detail)
+        .child(design::dot(dot_color))
+        .child(text(health.label()).font(design::XS).color(label_color));
+    if let Some(age) = s.connection.data_age(now) {
+        state = state.child(
+            text(format!("· data from {}", connection::ago(age)))
+                .font(design::XS.mono())
+                .color(design::muted_foreground()),
+        );
+    }
+    state = state.child(
+        text(format!("· {open}/{} open", s.runs.len()))
+            .font(design::XS.mono())
+            .color(design::muted_foreground()),
+    );
+    let action = match health {
+        Health::Reconnecting | Health::Degraded => Some(pressable(
+            "connection/retry".to_owned(),
+            "Retry now",
+            Variant::Outline,
+            |s| s.send(Command::Retry),
+        )),
+        Health::Rejected => Some(pressable(
+            "connection/settings".to_owned(),
+            "Open settings",
+            Variant::Outline,
+            State::open_settings,
+        )),
+        Health::Connecting | Health::Online => None,
     };
     design::bottom_rule(
         row()
@@ -273,21 +327,22 @@ fn topbar(s: &State) -> El {
             .grow(1.0)
             .truncate(),
     )
+    .child(state)
+    .children(action)
     .child(
-        row()
-            .gap(6.0)
-            .center_y()
-            .child(design::dot(c))
+        el().key("settings-open")
+            .h(28.0)
+            .px(10.0)
+            .center()
+            .radius(design::R_CHROME)
+            .hover_fill(design::muted())
             .child(
-                text(label)
-                    .font(design::XS)
+                text("Settings")
+                    .font(design::SMALL)
                     .color(design::muted_foreground()),
             )
-            .child(
-                text(format!("· {open}/{} open", s.runs.len()))
-                    .font(design::XS.mono())
-                    .color(design::muted_foreground()),
-            ),
+            .description("Open settings (Ctrl+,)")
+            .on_press(State::open_settings),
     )
     .child(
         el().key("close")
@@ -305,10 +360,25 @@ fn topbar(s: &State) -> El {
     )
 }
 
-/// Window-wide keys: Ctrl+Shift+W closes the board.
-fn window_key(_: &mut State, key: &KeyEvent, tx: &mut Tx) -> bool {
+/// Ctrl+, (Cmd+, on macOS). A punctuation key reaches the app as text with the shortcut
+/// modifier held, and not as a command key like a letter does.
+fn is_settings_chord(key: &KeyEvent) -> bool {
+    let comma = key.is_command(',') || matches!(&key.key, Key::Text(text) if text == ",");
+    comma && key.mods.cmd && !key.mods.shift && !key.mods.alt
+}
+
+/// Window-wide keys: Ctrl+Shift+W closes the board and Ctrl+, opens or closes the settings.
+fn window_key(s: &mut State, key: &KeyEvent, tx: &mut Tx) -> bool {
     if key.mods.shift && key.is_command('w') {
         tx.quit();
+        return true;
+    }
+    if is_settings_chord(key) {
+        if s.form.open {
+            s.close_settings();
+        } else {
+            s.open_settings();
+        }
         return true;
     }
     false
@@ -1242,7 +1312,7 @@ fn view(s: &State, _: &mut Cx<State>) -> El {
         Section::Board => board(s),
         Section::Approvals => approvals(s),
     };
-    row()
+    let shell = row()
         .w_full()
         .h_full()
         .fill(design::background())
@@ -1260,14 +1330,28 @@ fn view(s: &State, _: &mut Cx<State>) -> El {
                     })
                     .child(page),
             ),
-        )
+        );
+    col()
+        .key("root")
+        .w_full()
+        .h_full()
+        .child(shell)
+        .children(dialog::view(s))
 }
 
 fn main() {
-    let base = std::env::var("ALINEOD_URL").unwrap_or_else(|_| "http://127.0.0.1:4600".to_owned());
-    let token = std::env::var("ALINEOD_TOKEN")
-        .ok()
-        .filter(|t| !t.is_empty());
+    // A saved choice wins over an environment variable. A broken settings file is not
+    // overwritten: the board says so, uses the environment and the defaults, and leaves it.
+    let (saved, saved_error) = match Settings::load() {
+        Ok(saved) => (saved, None),
+        Err(error) => (Settings::default(), Some(error)),
+    };
+    let endpoint = settings::resolve(
+        &saved,
+        std::env::var("ALINEOD_URL").ok(),
+        std::env::var("ALINEOD_TOKEN").ok(),
+    );
+    let (base, token) = (endpoint.url.clone(), endpoint.token.clone());
     // Snapshots and the demo scenes need no daemon and must not wait on the network.
     let offline = std::env::args().any(|a| a == "--snap" || a == "--tree" || a == "--scene");
     let mut spec = AppSpec::<State> {
@@ -1282,6 +1366,11 @@ fn main() {
             ("queued", model::demo_queued),
             ("sent", model::demo_sent),
             ("paused", model::demo_paused),
+            ("offline", model::demo_offline),
+            ("rejected", model::demo_rejected),
+            ("degraded", model::demo_degraded),
+            ("settings", model::demo_settings),
+            ("settings-error", model::demo_settings_error),
         ],
         on_key: Some(window_key),
         fonts: FONTS,
@@ -1312,7 +1401,13 @@ fn main() {
     std::thread::spawn(move || api::work(client, received, handle));
     app.init(move || {
         let mut state = State::new(base, Some(commands));
+        state.endpoint = endpoint;
+        state.settings = saved;
+        if let Some(error) = saved_error {
+            state.status = error;
+        }
         state.specs = model::load_specs();
+        state.apply_default_spec();
         state
     })
     .run();

@@ -55,7 +55,7 @@ impl Map {
 
 /// The minimap, or `None` when the canvas is too small for it. `tints` holds each node's colour.
 pub fn overlay(s: &State, tints: &[(String, Color)]) -> Option<El> {
-    if s.canvas[0] < MIN_CANVAS_WIDTH || s.flow.nodes.is_empty() {
+    if !s.settings.minimap || s.canvas[0] < MIN_CANVAS_WIDTH || s.flow.nodes.is_empty() {
         return None;
     }
     let rects = s.flow.rects();

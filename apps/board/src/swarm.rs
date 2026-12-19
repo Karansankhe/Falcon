@@ -1,6 +1,8 @@
 //! The swarm: every agent of the selected run as a node on the flow canvas, with a link from
 //! each agent to its parent. `flow` moves and draws them. This module decides what a node says.
 
+use std::time::Instant;
+
 use rune::{Color, Cycle, El, col, el, row, text};
 
 use crate::design::{self, Tone};
@@ -221,6 +223,12 @@ pub fn canvas(s: &State) -> El {
     ));
     if asking > 0 {
         header = header.child(design::badge(format!("{asking} need you"), Tone::Warn));
+    }
+    if let Some(age) = s.connection.data_age(Instant::now()) {
+        header = header.child(design::badge(
+            format!("Out of date · {}", crate::connection::ago(age)),
+            Tone::Warn,
+        ));
     }
     if let Some(panel) = crate::stats_panel(
         s,
