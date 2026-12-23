@@ -5,7 +5,7 @@
     "": {
       "name": "falcon-alineo-bridge",
       "dependencies": {
-        "@alineo-labs/sqlite": "^0.3.2",
+        "@alineo-labs/sqlite": "^0.3.4",
         "alineo": "0.9.0",
         "alineo-cli": "0.5.0",
       },
@@ -16,11 +16,11 @@
     },
   },
   "packages": {
-    "@alineo-labs/core": ["@alineo-labs/core@0.7.0", "", { "dependencies": { "@alineo-labs/errors": "0.2.0", "@alineo-labs/logger": "0.1.0", "@alineo-labs/provider": "0.2.0", "@alineo-labs/schema": "0.4.0" } }, "sha512-BA9RYSSaTWuj0oYxhFsxOtU2J27StJ6sq6Fkbn4k+1lQUCw073lTfVkIco1pY2ky8VtRiZZmBGQeZ5MfAGQJig=="],
+    "@alineo-labs/core": ["@alineo-labs/core@0.8.0", "", { "dependencies": { "@alineo-labs/errors": "0.2.0", "@alineo-labs/logger": "0.1.0", "@alineo-labs/provider": "0.3.0", "@alineo-labs/schema": "0.6.0" } }, "sha512-hv0kjAYiHneQ1AGbtFemHQV5XwnNkJH1f4T9M2XpFup2+GBVWfGsMQbZo+uNEGQoPttnsr0Iuc7xvYXZnuETkA=="],
 
     "@alineo-labs/errors": ["@alineo-labs/errors@0.2.0", "", {}, "sha512-nk83MszYQ7dyGKOkL6MqjfAQM1HNJojD9qFcV8qOwejKAbwS0Jjx/7NpWFGiYSXIzVslQaVVWzcrrSugWh6x1Q=="],
 
-    "@alineo-labs/ledger": ["@alineo-labs/ledger@0.2.2", "", { "dependencies": { "@alineo-labs/schema": "0.4.0" } }, "sha512-TEE9L5FLffeJuzI/tvNf/okFwY1AP/iFutFdq5guFvfId8EUbOmUViZbIV/zZyohYn2s/EKa5x1wY/5zXOOFKA=="],
+    "@alineo-labs/ledger": ["@alineo-labs/ledger@0.2.4", "", { "dependencies": { "@alineo-labs/schema": "0.6.0" } }, "sha512-CkG7wGtOJDy0N6yF5pbJrrTKoNS29lPx9BgkhXkNNbTfwQ6PNybLBYi8WsywHBtlJw/Ni8E/D3fhXC2Lrh5XLw=="],
 
     "@alineo-labs/logger": ["@alineo-labs/logger@0.1.0", "", {}, "sha512-6LBf9e7/VHwjU294ll8ImUPX/iT1SwRWRWMpEJ2ctxxD64U5q1a+Q56Ir7xUWAe5pzYg25/7ZWGuCoHqJ5qC7Q=="],
 
@@ -28,13 +28,13 @@
 
     "@alineo-labs/opensandbox": ["@alineo-labs/opensandbox@0.5.0", "", { "dependencies": { "@alineo-labs/errors": "0.2.0", "@alineo-labs/provider": "0.2.0" } }, "sha512-b5cIyRYYskdaFBOlJlp6Qxp2jPDpsIuAD9hGvXSZeWkNCTEvZQtzHYoSPtEZm1O69gXSM7ZD9P/KJZWdG4xVvg=="],
 
-    "@alineo-labs/provider": ["@alineo-labs/provider@0.2.0", "", {}, "sha512-UCSqP6Ic5aP1BFyTHIQf9JNSdSw3hQ4bnLWGujipVzMTQ0UXcDNpeJ2A8m2B8qjMaS9w8yTZQZQLzJlR7dS0Zg=="],
+    "@alineo-labs/provider": ["@alineo-labs/provider@0.3.0", "", {}, "sha512-7zkw7f8atxllBzsSuNIusCg9ZhgA0MoDkfxxopLFiUTT2b1IJzbWFnzHFWKvAdqD4Gg/AIItpYQ+GlaVXSIDqw=="],
 
     "@alineo-labs/sandbox": ["@alineo-labs/sandbox@0.7.0", "", { "dependencies": { "@alineo-labs/core": "0.7.0", "@alineo-labs/errors": "0.2.0", "@alineo-labs/opensandbox": "0.5.0", "@alineo-labs/provider": "0.2.0", "@alineo-labs/schema": "0.4.0", "@alineo-labs/vault": "0.4.1" } }, "sha512-3yeDxe7Lowg0XwWDT/ZaZiGAxPl0AYpD0DNmLfdGRNXQ+kH7/3a3n9dSimXT+MsEzD13QOhc9BTiEejIqAe5kw=="],
 
     "@alineo-labs/schema": ["@alineo-labs/schema@0.4.0", "", { "dependencies": { "zod": "^4.4.3" } }, "sha512-YfNQJkHMc746D+VuYLVyuYAhAVW0A07S2HU9MwAUnmat5c3Dk6cqLzsJP8QAlsaeDaKVvCbrKiN2QkTXCJ/OMw=="],
 
-    "@alineo-labs/sqlite": ["@alineo-labs/sqlite@0.3.2", "", { "dependencies": { "@alineo-labs/core": "0.7.0", "@alineo-labs/ledger": "0.2.2" } }, "sha512-aYFvm4DZwCp522+EiXNqsOWszyfJ7AhMUaly7tbHBPG9yFclIEjgcrPjysMryC9d+HXIMR4LTr8OP58ouMOg/w=="],
+    "@alineo-labs/sqlite": ["@alineo-labs/sqlite@0.3.4", "", { "dependencies": { "@alineo-labs/core": "0.8.0", "@alineo-labs/ledger": "0.2.4" } }, "sha512-PZoIZ0yPUlkIVCilJv2GHSmXPlgKq9CH9+XaevJfbTk5er5epej4bIHB/wXZ9E5IR9PZGH2r1oiSl7ZfPoBRHA=="],
 
     "@alineo-labs/vault": ["@alineo-labs/vault@0.4.1", "", { "dependencies": { "@alineo-labs/core": "0.7.0" } }, "sha512-6NBKPqRo4uWNoR3pzwT+Kaqa3bNYk9xmXuAiwqS35k56ybxPcVSytcomfV7zQS1BgiG7xeVp6F+C6qbpUlsOkw=="],
 
@@ -130,6 +130,36 @@
 
     "zod": ["zod@4.6.7", "", {}, "sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg=="],
 
+    "@alineo-labs/core/@alineo-labs/schema": ["@alineo-labs/schema@0.6.0", "", { "dependencies": { "zod": "^4.4.3" } }, "sha512-2jKUbQ1RrGVLyHHOeKt9c1Tbaz6JjuoKmoaamKOqG+KeiKj60XB6fFcUtuHTKTsoWz+9tBlZLxtAnUJ8I0fykQ=="],
+
+    "@alineo-labs/ledger/@alineo-labs/schema": ["@alineo-labs/schema@0.6.0", "", { "dependencies": { "zod": "^4.4.3" } }, "sha512-2jKUbQ1RrGVLyHHOeKt9c1Tbaz6JjuoKmoaamKOqG+KeiKj60XB6fFcUtuHTKTsoWz+9tBlZLxtAnUJ8I0fykQ=="],
+
+    "@alineo-labs/memory/@alineo-labs/core": ["@alineo-labs/core@0.7.0", "", { "dependencies": { "@alineo-labs/errors": "0.2.0", "@alineo-labs/logger": "0.1.0", "@alineo-labs/provider": "0.2.0", "@alineo-labs/schema": "0.4.0" } }, "sha512-BA9RYSSaTWuj0oYxhFsxOtU2J27StJ6sq6Fkbn4k+1lQUCw073lTfVkIco1pY2ky8VtRiZZmBGQeZ5MfAGQJig=="],
+
+    "@alineo-labs/opensandbox/@alineo-labs/provider": ["@alineo-labs/provider@0.2.0", "", {}, "sha512-UCSqP6Ic5aP1BFyTHIQf9JNSdSw3hQ4bnLWGujipVzMTQ0UXcDNpeJ2A8m2B8qjMaS9w8yTZQZQLzJlR7dS0Zg=="],
+
+    "@alineo-labs/sandbox/@alineo-labs/core": ["@alineo-labs/core@0.7.0", "", { "dependencies": { "@alineo-labs/errors": "0.2.0", "@alineo-labs/logger": "0.1.0", "@alineo-labs/provider": "0.2.0", "@alineo-labs/schema": "0.4.0" } }, "sha512-BA9RYSSaTWuj0oYxhFsxOtU2J27StJ6sq6Fkbn4k+1lQUCw073lTfVkIco1pY2ky8VtRiZZmBGQeZ5MfAGQJig=="],
+
+    "@alineo-labs/sandbox/@alineo-labs/provider": ["@alineo-labs/provider@0.2.0", "", {}, "sha512-UCSqP6Ic5aP1BFyTHIQf9JNSdSw3hQ4bnLWGujipVzMTQ0UXcDNpeJ2A8m2B8qjMaS9w8yTZQZQLzJlR7dS0Zg=="],
+
+    "@alineo-labs/vault/@alineo-labs/core": ["@alineo-labs/core@0.7.0", "", { "dependencies": { "@alineo-labs/errors": "0.2.0", "@alineo-labs/logger": "0.1.0", "@alineo-labs/provider": "0.2.0", "@alineo-labs/schema": "0.4.0" } }, "sha512-BA9RYSSaTWuj0oYxhFsxOtU2J27StJ6sq6Fkbn4k+1lQUCw073lTfVkIco1pY2ky8VtRiZZmBGQeZ5MfAGQJig=="],
+
     "@types/node/undici-types": ["undici-types@8.9.0", "", {}, "sha512-KTDyRTYX8sWmKXAikPHHSyc63CRPETMctyjKFupcC6OBLXT3xsN0e9aF7m+mIXutFWpUXuedtowG7iLOzp0kQg=="],
+
+    "alineo/@alineo-labs/core": ["@alineo-labs/core@0.7.0", "", { "dependencies": { "@alineo-labs/errors": "0.2.0", "@alineo-labs/logger": "0.1.0", "@alineo-labs/provider": "0.2.0", "@alineo-labs/schema": "0.4.0" } }, "sha512-BA9RYSSaTWuj0oYxhFsxOtU2J27StJ6sq6Fkbn4k+1lQUCw073lTfVkIco1pY2ky8VtRiZZmBGQeZ5MfAGQJig=="],
+
+    "alineo-cli/@alineo-labs/sqlite": ["@alineo-labs/sqlite@0.3.2", "", { "dependencies": { "@alineo-labs/core": "0.7.0", "@alineo-labs/ledger": "0.2.2" } }, "sha512-aYFvm4DZwCp522+EiXNqsOWszyfJ7AhMUaly7tbHBPG9yFclIEjgcrPjysMryC9d+HXIMR4LTr8OP58ouMOg/w=="],
+
+    "@alineo-labs/memory/@alineo-labs/core/@alineo-labs/provider": ["@alineo-labs/provider@0.2.0", "", {}, "sha512-UCSqP6Ic5aP1BFyTHIQf9JNSdSw3hQ4bnLWGujipVzMTQ0UXcDNpeJ2A8m2B8qjMaS9w8yTZQZQLzJlR7dS0Zg=="],
+
+    "@alineo-labs/vault/@alineo-labs/core/@alineo-labs/provider": ["@alineo-labs/provider@0.2.0", "", {}, "sha512-UCSqP6Ic5aP1BFyTHIQf9JNSdSw3hQ4bnLWGujipVzMTQ0UXcDNpeJ2A8m2B8qjMaS9w8yTZQZQLzJlR7dS0Zg=="],
+
+    "alineo-cli/@alineo-labs/sqlite/@alineo-labs/core": ["@alineo-labs/core@0.7.0", "", { "dependencies": { "@alineo-labs/errors": "0.2.0", "@alineo-labs/logger": "0.1.0", "@alineo-labs/provider": "0.2.0", "@alineo-labs/schema": "0.4.0" } }, "sha512-BA9RYSSaTWuj0oYxhFsxOtU2J27StJ6sq6Fkbn4k+1lQUCw073lTfVkIco1pY2ky8VtRiZZmBGQeZ5MfAGQJig=="],
+
+    "alineo-cli/@alineo-labs/sqlite/@alineo-labs/ledger": ["@alineo-labs/ledger@0.2.2", "", { "dependencies": { "@alineo-labs/schema": "0.4.0" } }, "sha512-TEE9L5FLffeJuzI/tvNf/okFwY1AP/iFutFdq5guFvfId8EUbOmUViZbIV/zZyohYn2s/EKa5x1wY/5zXOOFKA=="],
+
+    "alineo/@alineo-labs/core/@alineo-labs/provider": ["@alineo-labs/provider@0.2.0", "", {}, "sha512-UCSqP6Ic5aP1BFyTHIQf9JNSdSw3hQ4bnLWGujipVzMTQ0UXcDNpeJ2A8m2B8qjMaS9w8yTZQZQLzJlR7dS0Zg=="],
+
+    "alineo-cli/@alineo-labs/sqlite/@alineo-labs/core/@alineo-labs/provider": ["@alineo-labs/provider@0.2.0", "", {}, "sha512-UCSqP6Ic5aP1BFyTHIQf9JNSdSw3hQ4bnLWGujipVzMTQ0UXcDNpeJ2A8m2B8qjMaS9w8yTZQZQLzJlR7dS0Zg=="],
   }
 }
